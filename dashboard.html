@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Minhas Tarefas</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-brand">
+                <h2>Minhas Tarefas</h2>
+            </div>
+            <div class="nav-menu">
+                <span class="user-welcome">Olá, <span id="username-display"></span>!</span>
+                <a href="dashboard.html" class="nav-link active">Dashboard</a>
+                <a href="tasks.html" class="nav-link">Tarefas</a>
+                <button id="logout-btn" class="btn btn-outline">Sair</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <header class="page-header">
+            <h1>Dashboard</h1>
+            <p>Visão geral das suas tarefas</p>
+        </header>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon">📋</div>
+                <div class="stat-info">
+                    <h3 id="total-tasks">0</h3>
+                    <p>Total de Tarefas</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">✅</div>
+                <div class="stat-info">
+                    <h3 id="completed-tasks">0</h3>
+                    <p>Concluídas</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">⏳</div>
+                <div class="stat-info">
+                    <h3 id="pending-tasks">0</h3>
+                    <p>Pendentes</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">📊</div>
+                <div class="stat-info">
+                    <h3 id="completion-rate">0%</h3>
+                    <p>Taxa de Conclusão</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="actions-grid">
+            <div class="action-card">
+                <h3>Gerenciar Tarefas</h3>
+                <p>Crie, edite e organize suas tarefas</p>
+                <a href="tasks.html" class="btn btn-primary">Ver Tarefas</a>
+            </div>
+            <div class="action-card">
+                <h3>Exportar Dados</h3>
+                <p>Faça backup dos seus dados em JSON</p>
+                <button id="export-btn" class="btn btn-secondary">Exportar</button>
+            </div>
+            <div class="action-card">
+                <h3>Importar Dados</h3>
+                <p>Restaurar dados de um backup</p>
+                <input type="file" id="import-file" accept=".json" class="hidden">
+                <button id="import-btn" class="btn btn-secondary">Importar</button>
+            </div>
+        </div>
+
+        <div class="recent-tasks">
+            <h2>Tarefas Recentes</h2>
+            <div id="recent-tasks-list" class="tasks-list">
+                <!-- Tarefas serão carregadas aqui -->
+            </div>
+        </div>
+    </div>
+
+    <script src="auth.js"></script>
+    <script src="script.js"></script>
+    <script>
+        // Verificar autenticação
+        if (!auth.isLoggedIn()) {
+            window.location.href = 'login.html';
+        }
+
+        const taskManager = new TaskManager();
+        
+        // Elementos da UI
+        const usernameDisplay = document.getElementById('username-display');
+        const logoutBtn = document.getElementById('logout-btn');
+        const exportBtn = document.getElementById('export-btn');
+        const importBtn = document.getElementById('import-btn');
+        const importFile = document.getElementById('import-file');
+
+        // Carregar dados do usuário
+        const currentUser = auth.getCurrentUser();
+        usernameDisplay.textContent = currentUser.name;
+
+        // Atualizar estatísticas
+        function updateStats() {
+            const tasks = taskManager.getUserTasks(currentUser.id);
+            const total = tasks.length;
+            const completed = tasks.filter(task => task.completed).length;
+            const pending = total - completed;
+            const completionRate = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+            document.getElementById('total-tasks').textContent = total;
+            document.getElementById('completed-tasks').textContent = completed;
+            document.getElementById('pending-tasks').textContent = pending;
+            document.getElementById('completion-rate').textContent = completionRate + '%';
+
+            // Mostrar tarefas recentes
+            const recentTasks = tasks.slice(-5).reverse();
+            const recentTasksList = document.getElementById('recent-tasks-list');
+            
+            if (recentTasks.length === 0) {
+                recentTasksList.innerHTML = '<p class="no-tasks">Nenhuma tarefa encontrada. <a href="tasks.html">Crie sua primeira tarefa!</a></p>';
+            } else {
+                recentTasksList.innerHTML = recentTasks.map(task => `
+                    <div class="task-item ${task.completed ? 'completed' : ''}">
+                        <div class="task-content">
+                            <h4>${task.title}</h4>
+                            ${task.description ? `<p>${task.description}</p>` : ''}
+                            <small>Criado em: ${new Date(task.createdAt).toLocaleDateString()}</small>
+                        </div>
+                        <div class="task-status">
+                            <span class="status-badge ${task.completed ? 'completed' : 'pending'}">
+                                ${task.completed ? '✅ Concluída' : '⏳ Pendente'}
+                            </span>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // Event Listeners
+        logoutBtn.addEventListener('click', function() {
+            auth.logout();
+            window.location.href = 'login.html';
+        });
+
+        exportBtn.addEventListener('click', function() {
+            taskManager.exportData();
+        });
+
+        importBtn.addEventListener('click', function() {
+            importFile.click();
+        });
+
+        importFile.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                taskManager.importData(file);
+                setTimeout(updateStats, 500);
+            }
+        });
+
+        // Inicializar
+        updateStats();
+    </script>
+</body>
+</html>

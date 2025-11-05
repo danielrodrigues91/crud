@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minhas Tarefas - Todo App</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-brand">
+                <h2>Todo App</h2>
+            </div>
+            <div class="nav-menu">
+                <span class="user-welcome">Olá, <span id="username-display"></span>!</span>
+                <a href="dashboard.html" class="nav-link">Dashboard</a>
+                <a href="tasks.html" class="nav-link active">Tarefas</a>
+                <button id="logout-btn" class="btn btn-outline">Sair</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <header class="page-header">
+            <h1>Minhas Tarefas</h1>
+            <p>Gerencie todas as suas tarefas em um só lugar</p>
+        </header>
+
+        <div class="tasks-container">
+            <div class="tasks-sidebar">
+                <div class="task-filters">
+                    <h3>Filtros</h3>
+                    <button class="filter-btn active" data-filter="all">Todas</button>
+                    <button class="filter-btn" data-filter="pending">Pendentes</button>
+                    <button class="filter-btn" data-filter="completed">Concluídas</button>
+                </div>
+
+                <div class="task-actions">
+                    <h3>Ações</h3>
+                    <button id="new-task-btn" class="btn btn-primary btn-full">Nova Tarefa</button>
+                    <button id="export-tasks-btn" class="btn btn-secondary btn-full">Exportar Tarefas</button>
+                </div>
+            </div>
+
+            <div class="tasks-main">
+                <div class="tasks-header">
+                    <h2 id="tasks-count">Minhas Tarefas (0)</h2>
+                    <div class="search-box">
+                        <input type="text" id="task-search" placeholder="Buscar tarefas...">
+                    </div>
+                </div>
+
+                <div class="task-form-card hidden" id="task-form-container">
+                    <h3 id="task-form-title">Nova Tarefa</h3>
+                    <form id="task-form">
+                        <input type="hidden" id="task-id">
+                        <div class="form-group">
+                            <label for="task-title">Título:</label>
+                            <input type="text" id="task-title" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="task-description">Descrição:</label>
+                            <textarea id="task-description" rows="3"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label for="task-priority">Prioridade:</label>
+                            <select id="task-priority">
+                                <option value="low">Baixa</option>
+                                <option value="medium">Média</option>
+                                <option value="high">Alta</option>
+                            </select>
+                        </div>
+                        <div class="form-actions">
+                            <button type="button" id="cancel-task-btn" class="btn btn-outline">Cancelar</button>
+                            <button type="submit" class="btn btn-primary">Salvar Tarefa</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div id="tasks-list" class="tasks-list">
+                    <!-- Tarefas serão carregadas aqui -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="auth.js"></script>
+    <script src="script.js"></script>
+    <script>
+        // Verificar autenticação
+        if (!auth.isLoggedIn()) {
+            window.location.href = 'login.html';
+        }
+
+        const taskManager = new TaskManager();
+        const currentUser = auth.getCurrentUser();
+        
+        // Elementos da UI
+        const usernameDisplay = document.getElementById('username-display');
+        const logoutBtn = document.getElementById('logout-btn');
+        const newTaskBtn = document.getElementById('new-task-btn');
+        const exportTasksBtn = document.getElementById('export-tasks-btn');
+        const taskFormContainer = document.getElementById('task-form-container');
+        const taskForm = document.getElementById('task-form');
+        const taskFormTitle = document.getElementById('task-form-title');
+        const cancelTaskBtn = document.getElementById('cancel-task-btn');
+        const tasksList = document.getElementById('tasks-list');
+        const tasksCount = document.getElementById('tasks-count');
+        const taskSearch = document.getElementById('task-search');
+        const filterBtns = document.querySelectorAll('.filter-btn');
+
+        let currentFilter = 'all';
+        let currentSearch = '';
+        let editingTaskId = null;
+
+        // Inicializar
+        usernameDisplay.textContent = currentUser.name;
+
+        // Carregar e exibir tarefas
+        function loadTasks() {
+            let tasks = taskManager.getUserTasks(currentUser.id);
+            
+            // Aplicar filtro
+            if (currentFilter === 'pending') {
+                tasks = tasks.filter(task => !task.completed);
+            } else if (currentFilter === 'completed') {
+                tasks = tasks.filter(task => task.completed);
+            }
+            
+            // Aplicar busca
+            if (currentSearch) {
+                const searchTerm = currentSearch.toLowerCase();
+                tasks = tasks.filter(task => 
+                    task.title.toLowerCase().includes(searchTerm) ||
+                    task.description.toLowerCase().includes(searchTerm)
+                );
+            }
+
+            // Ordenar por data de criação (mais recentes primeiro)
+            tasks.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+            // Atualizar contador
+            tasksCount.textContent = `Minhas Tarefas (${tasks.length})`;
+
+            // Renderizar tarefas
+            if (tasks.length === 0) {
+                tasksList.innerHTML = `
+                    <div class="no-tasks">
+                        <h3>Nenhuma tarefa encontrada</h3>
+                        <p>${currentFilter !== 'all' || currentSearch ? 'Tente alterar os filtros ou' : ''} crie sua primeira tarefa!</p>
+                    </div>
+                `;
+            } else {
+                tasksList.innerHTML = tasks.map(task => `
+                    <div class="task-item ${task.completed ? 'completed' : ''} ${task.priority}" data-task-id="${task.id}">
+                        <div class="task-checkbox">
+                            <input type="checkbox" ${task.completed ? 'checked' : ''} onchange="toggleTask(${task.id})">
+                        </div>
+                        <div class="task-content">
+                            <h4>${task.title}</h4>
+                            ${task.description ? `<p>${task.description}</p>` : ''}
+                            <div class="task-meta">
+                                <span class="priority-badge ${task.priority}">${getPriorityText(task.priority)}</span>
+                                <small>Criado em: ${new Date(task.createdAt).toLocaleDateString()}</small>
+                            </div>
+                        </div>
+                        <div class="task-actions">
+                            <button class="btn-icon edit-btn" onclick="editTask(${task.id})" title="Editar">✏️</button>
+                            <button class="btn-icon delete-btn" onclick="deleteTask(${task.id})" title="Excluir">🗑️</button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function getPriorityText(priority) {
+            const priorities = {
+                'low': 'Baixa',
+                'medium': 'Média',
+                'high': 'Alta'
+            };
+            return priorities[priority] || 'Média';
+        }
+
+        // Funções globais para os botões
+        window.toggleTask = function(taskId) {
+            taskManager.toggleTask(taskId, currentUser.id);
+            loadTasks();
+        };
+
+        window.editTask = function(taskId) {
+            const task = taskManager.getTask(taskId, currentUser.id);
+            if (task) {
+                editingTaskId = taskId;
+                document.getElementById('task-id').value = taskId;
+                document.getElementById('task-title').value = task.title;
+                document.getElementById('task-description').value = task.description || '';
+                document.getElementById('task-priority').value = task.priority || 'medium';
+                
+                taskFormTitle.textContent = 'Editar Tarefa';
+                taskFormContainer.classList.remove('hidden');
+                newTaskBtn.textContent = 'Nova Tarefa';
+            }
+        };
+
+        window.deleteTask = function(taskId) {
+            if (confirm('Tem certeza que deseja excluir esta tarefa?')) {
+                taskManager.deleteTask(taskId, currentUser.id);
+                loadTasks();
+            }
+        };
+
+        // Event Listeners
+        logoutBtn.addEventListener('click', function() {
+            auth.logout();
+            window.location.href = 'login.html';
+        });
+
+        newTaskBtn.addEventListener('click', function() {
+            if (taskFormContainer.classList.contains('hidden')) {
+                // Nova tarefa
+                editingTaskId = null;
+                taskForm.reset();
+                document.getElementById('task-priority').value = 'medium';
+                taskFormTitle.textContent = 'Nova Tarefa';
+                taskFormContainer.classList.remove('hidden');
+                newTaskBtn.textContent = 'Cancelar';
+            } else {
+                // Cancelar
+                taskFormContainer.classList.add('hidden');
+                newTaskBtn.textContent = 'Nova Tarefa';
+            }
+        });
+
+        cancelTaskBtn.addEventListener('click', function() {
+            taskFormContainer.classList.add('hidden');
+            newTaskBtn.textContent = 'Nova Tarefa';
+        });
+
+        taskForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const title = document.getElementById('task-title').value;
+            const description = document.getElementById('task-description').value;
+            const priority = document.getElementById('task-priority').value;
+
+            if (editingTaskId) {
+                // Editar tarefa existente
+                taskManager.updateTask(editingTaskId, currentUser.id, {
+                    title,
+                    description,
+                    priority
+                });
+            } else {
+                // Criar nova tarefa
+                taskManager.createTask(title, description, currentUser.id, priority);
+            }
+
+            // Resetar formulário
+            taskForm.reset();
+            taskFormContainer.classList.add('hidden');
+            newTaskBtn.textContent = 'Nova Tarefa';
+            editingTaskId = null;
+            
+            // Recarregar lista
+            loadTasks();
+        });
+
+        exportTasksBtn.addEventListener('click', function() {
+            taskManager.exportUserTasks(currentUser.id);
+        });
+
+        taskSearch.addEventListener('input', function(e) {
+            currentSearch = e.target.value;
+            loadTasks();
+        });
+
+        filterBtns.forEach(btn => {
+            btn.addEventListener('click', function() {
+                // Remover active de todos os botões
+                filterBtns.forEach(b => b.classList.remove('active'));
+                // Adicionar active ao botão clicado
+                this.classList.add('active');
+                // Atualizar filtro
+                currentFilter = this.dataset.filter;
+                loadTasks();
+            });
+        });
+
+        // Carregar tarefas inicialmente
+        loadTasks();
+    </script>
+</body>
+</html>

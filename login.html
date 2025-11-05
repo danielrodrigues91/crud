@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Todo App</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="auth-container">
+        <div class="auth-card">
+            <div class="auth-header">
+                <h1 id="auth-title">Login</h1>
+                <p id="auth-subtitle">Entre na sua conta para gerenciar suas tarefas</p>
+            </div>
+
+            <form id="auth-form" class="auth-form">
+                <div id="register-fields" class="hidden">
+                    <div class="form-group">
+                        <label for="name">Nome Completo:</label>
+                        <input type="text" id="name" name="name">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="username">Usuário:</label>
+                    <input type="text" id="username" name="username" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Senha:</label>
+                    <input type="password" id="password" name="password" required minlength="6">
+                </div>
+
+                <div id="confirm-password-field" class="form-group hidden">
+                    <label for="confirmPassword">Confirmar Senha:</label>
+                    <input type="password" id="confirmPassword" name="confirmPassword">
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-full" id="submit-btn">
+                    Entrar
+                </button>
+            </form>
+
+            <div class="auth-footer">
+                <p id="auth-switch">
+                    Não tem uma conta? 
+                    <a href="#" id="switch-mode">Cadastre-se</a>
+                </p>
+                <a href="index.html" class="back-link">← Voltar para início</a>
+            </div>
+
+            <div id="message" class="message hidden"></div>
+        </div>
+    </div>
+
+    <script src="auth.js"></script>
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const action = urlParams.get('action');
+        
+        const authForm = document.getElementById('auth-form');
+        const authTitle = document.getElementById('auth-title');
+        const authSubtitle = document.getElementById('auth-subtitle');
+        const registerFields = document.getElementById('register-fields');
+        const confirmPasswordField = document.getElementById('confirm-password-field');
+        const authSwitch = document.getElementById('auth-switch');
+        const switchMode = document.getElementById('switch-mode');
+        const submitBtn = document.getElementById('submit-btn');
+        const messageDiv = document.getElementById('message');
+
+        let isRegisterMode = action === 'register';
+
+        function toggleMode() {
+            isRegisterMode = !isRegisterMode;
+            updateUI();
+        }
+
+        function updateUI() {
+            if (isRegisterMode) {
+                authTitle.textContent = 'Criar Conta';
+                authSubtitle.textContent = 'Crie sua conta para começar a usar o sistema';
+                registerFields.classList.remove('hidden');
+                confirmPasswordField.classList.remove('hidden');
+                submitBtn.textContent = 'Cadastrar';
+                authSwitch.innerHTML = 'Já tem uma conta? <a href="#" id="switch-mode">Faça login</a>';
+            } else {
+                authTitle.textContent = 'Login';
+                authSubtitle.textContent = 'Entre na sua conta para gerenciar suas tarefas';
+                registerFields.classList.add('hidden');
+                confirmPasswordField.classList.add('hidden');
+                submitBtn.textContent = 'Entrar';
+                authSwitch.innerHTML = 'Não tem uma conta? <a href="#" id="switch-mode">Cadastre-se</a>';
+            }
+            
+            // Re-attach event listener
+            document.getElementById('switch-mode').addEventListener('click', function(e) {
+                e.preventDefault();
+                toggleMode();
+            });
+        }
+
+        authForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(authForm);
+            const username = formData.get('username');
+            const password = formData.get('password');
+            
+            let success = false;
+            let message = '';
+
+            if (isRegisterMode) {
+                const name = formData.get('name');
+                const confirmPassword = formData.get('confirmPassword');
+                
+                if (password !== confirmPassword) {
+                    showMessage('As senhas não coincidem!', 'error');
+                    return;
+                }
+                
+                success = auth.register(username, password, name);
+                message = success ? 'Conta criada com sucesso!' : 'Usuário já existe!';
+            } else {
+                success = auth.login(username, password);
+                message = success ? 'Login realizado com sucesso!' : 'Usuário ou senha inválidos!';
+            }
+
+            showMessage(message, success ? 'success' : 'error');
+            
+            if (success) {
+                setTimeout(() => {
+                    window.location.href = 'dashboard.html';
+                }, 1000);
+            }
+        });
+
+        function showMessage(text, type) {
+            messageDiv.textContent = text;
+            messageDiv.className = `message ${type}`;
+            messageDiv.classList.remove('hidden');
+            
+            setTimeout(() => {
+                messageDiv.classList.add('hidden');
+            }, 3000);
+        }
+
+        // Initialize
+        updateUI();
+        if (isRegisterMode) toggleMode();
+
+        // Check if already logged in
+        if (auth.isLoggedIn()) {
+            window.location.href = 'dashboard.html';
+        }
+    </script>
+</body>
+</html>
